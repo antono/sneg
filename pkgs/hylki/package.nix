@@ -25,21 +25,22 @@
 
 rustPlatform.buildRustPackage (finalAttrs: {
   pname = "hylki";
-  version = "1.48.4";
+  version = "2.2.0";
 
   src = fetchFromGitHub {
     owner = "hyprlab";
     repo = "hylki";
     tag = "v${finalAttrs.version}";
-    hash = "sha256-YU+OWRjIPn1PyIoa+Vyg/gKp4B9RyUOje9IOWLkUDR8=";
+    hash = "sha256-lwoMKWbT48pBUKCpQM5IdnEUHDVJZbHURBjrTI8Q7ZI=";
   };
 
-  cargoHash = "sha256-zAqlnMQkFNVaVMb1CZdUsuYbLLFgtMdnJv33wfVPCpY=";
+  cargoHash = "sha256-xQvrV5q+pdVgi5y2QrrbX94ckIp1sD6LfiaWMSrmZOA=";
 
   nativeBuildInputs = [
     pkg-config
     gettext # msgfmt for the desktop entry, metainfo and catalogues
     glib # glib-compile-resources, used by build.rs (glib-build-tools)
+    rustPlatform.bindgenHook # libclang for Sequoia's OpenSSL bindings
     wrapGAppsHook4
   ];
 

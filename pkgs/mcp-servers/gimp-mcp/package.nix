@@ -27,32 +27,24 @@
   fetchFromGitHub,
   gimp3,
   python3,
+  python3Packages,
   autostart ? false,
   port ? 9877,
 }:
 
 let
-  # Upstream pins mcp<2 (the server is written against FastMCP), and nixpkgs
-  # now ships mcp 2.x; keep its closure on the 1.x SDK. Older nixpkgs without
-  # `mcp_1` still has 1.x as plain `mcp`.
-  python = python3.override {
-    self = python;
-    packageOverrides = final: prev: lib.optionalAttrs (prev ? mcp_1) { mcp = final.mcp_1; };
-  };
-  python3Packages = python.pkgs;
-
   # What the plug-in runs on inside GIMP; see above.
   pluginPython = python3.withPackages (ps: [ ps.pygobject3 ]);
 in
 python3Packages.buildPythonApplication rec {
   pname = "gimp-mcp";
-  version = "0.5.0";
+  version = "0.12.0";
 
   src = fetchFromGitHub {
     owner = "gimp-mcp";
     repo = "gimp-mcp";
     tag = "v${version}";
-    hash = "sha256-Ekg9fUxhErKluKWVyQO5yogmFvlLjlQVg0n7FuAAPSw=";
+    hash = "sha256-ooFkGPJd2zt4QtQMAF4pPjNqV1Ma21ls2oYkELW4OPA=";
   };
 
   pyproject = true;

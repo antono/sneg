@@ -10,6 +10,7 @@
 # still works against KiCAD 8 and 9.
 {
   lib,
+  aws-lc,
   cmake,
   fetchFromGitHub,
   kicad,
@@ -17,6 +18,7 @@
   pkg-config,
   protobuf,
   rustPlatform,
+  sqlite,
   versionCheckHook,
 }:
 
@@ -47,6 +49,16 @@ rustPlatform.buildRustPackage (finalAttrs: {
     makeWrapper
     pkg-config
     protobuf
+  ];
+
+  # nixpkgs' Rust crate overrides point aws-lc-sys at the system AWS-LC
+  # (AWS_LC_SYS_USE_SYSTEM=1) and rusqlite's libsqlite3-sys at the system
+  # SQLite; both find the install through pkg-config, which needs the packages
+  # in buildInputs. Without them the build fails with "requires a
+  # system-installed AWS-LC" and "cannot find -lsqlite3".
+  buildInputs = [
+    aws-lc
+    sqlite
   ];
 
   # cmake is here for the `nng` crate, which builds the NNG C library itself.

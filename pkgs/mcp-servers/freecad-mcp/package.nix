@@ -6,13 +6,13 @@
 
 python3Packages.buildPythonApplication rec {
   pname = "freecad-mcp";
-  version = "0.1.27";
+  version = "0.1.34";
 
   src = fetchFromGitHub {
     owner = "neka-nat";
     repo = "freecad-mcp";
     tag = "v${version}";
-    hash = "sha256-BGxa7+wa9QwiR1R2fs//ksMVfhzqklr0sybPwHYgIYQ=";
+    hash = "sha256-RJJInHKSI51FNOGs2eSieiq6eg8vPu4plpSm+ARFcl4=";
   };
 
   pyproject = true;
@@ -20,13 +20,23 @@ python3Packages.buildPythonApplication rec {
   build-system = with python3Packages; [ hatchling ];
 
   dependencies = with python3Packages; [
+    anyio
+    certifi
     mcp
+    pydantic
+    pyjwt
     validators
   ];
 
   # The addon half is tested against stubs of the FreeCAD modules, so the suite
   # runs without FreeCAD itself.
   nativeCheckInputs = with python3Packages; [ pytestCheckHook ];
+
+  # The headless-script tests write under $HOME, which in the build sandbox is
+  # /homeless-shelter and not writable.
+  preCheck = ''
+    export HOME="$TMPDIR"
+  '';
 
   # Spawns the server through the SDK's stdio_client, which passes the child
   # only a whitelist of env vars. That drops the PYTHONPATH the check phase

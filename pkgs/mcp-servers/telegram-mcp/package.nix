@@ -9,6 +9,7 @@
 {
   lib,
   fetchFromGitHub,
+  git,
   python3,
 }:
 
@@ -24,23 +25,18 @@ let
 in
 python3Packages.buildPythonApplication rec {
   pname = "telegram-mcp";
-  version = "3.2.85";
+  version = "3.5.43";
 
   src = fetchFromGitHub {
     owner = "chigwell";
     repo = "telegram-mcp";
     tag = "v${version}";
-    hash = "sha256-QgxEfWGWDOD/Kn72bxXGbq1oYWVjOXZHtj2gJDznxgA=";
+    hash = "sha256-JckSelttJzTdkvuqkFr+5blyw3h23+8TSYgb1qlVdKg=";
   };
 
   pyproject = true;
 
   build-system = with python3Packages; [ setuptools ];
-
-  # `dotenv` is the PyPI shim around python-dotenv, which is also declared and
-  # is what actually provides the `dotenv` module. It is not in nixpkgs and
-  # nothing here needs it.
-  pythonRemoveDeps = [ "dotenv" ];
 
   # Upstream asks for mcp>=1.30; nixpkgs has 1.29.
   pythonRelaxDeps = [ "mcp" ];
@@ -54,12 +50,16 @@ python3Packages.buildPythonApplication rec {
     python-json-logger
     qrcode
     telethon
+    typing-extensions
   ];
 
   optional-dependencies = {
     # Only read when TELEGRAM_PROXY_TYPE is set.
     proxy = [ python3Packages.python-socks ];
-    # Only read when TELEGRAM_TRANSCRIBE_ENGINE=whisper.
+    # Only read when TELEGRAM_TRANSCRIBE_ENGINE=whisper. Upstream also asks for
+    # `av>=18.1.1,<19` here (faster-whisper 1.2.1 calls av.open(
+    # metadata_errors=...), which PyAV 19 removed), but nixpkgs ships av 19.
+    # Leaving it out keeps the extra incomplete instead of known-broken.
     whisper = [ python3Packages.faster-whisper ];
   };
 
@@ -80,6 +80,20 @@ python3Packages.buildPythonApplication rec {
       --replace-fail \
         '_direct_url_is_explicit_source_install(identity.direct_url)' \
         'True  # nix: origin is the hash-pinned fetchFromGitHub above'
+
+    # Several tests run the server in a child process with PYTHONPATH set to
+    # the source tree alone. That is all a pip install needs, but here the
+    # dependencies live on the interpreter wrapper's PYTHONPATH, so replacing
+    # it leaves the child unable to import telethon. Keep the inherited value.
+    substituteInPlace tests/test_explicit_env.py \
+      --replace-fail '"PYTHONPATH": str(ROOT),' \
+        '"PYTHONPATH": str(ROOT) + ":" + os.environ.get("PYTHONPATH", ""),'
+    substituteInPlace tests/test_event_streams.py \
+      --replace-fail 'PYTHONPATH=str(SERVER.parents[2]),' \
+        'PYTHONPATH=str(SERVER.parents[2]) + ":" + os.environ.get("PYTHONPATH", ""),'
+    substituteInPlace tests/test_session_pool.py \
+      --replace-fail 'PYTHONPATH=str(Path(runtime.__file__).resolve().parents[1]),' \
+        'PYTHONPATH=str(Path(runtime.__file__).resolve().parents[1]) + ":" + os.environ.get("PYTHONPATH", ""),'
   '';
 
   # `telegram_mcp.runtime` does its whole bootstrap at module scope: it casts
@@ -106,10 +120,19 @@ python3Packages.buildPythonApplication rec {
   # Upstream's suite fakes Telethon and never connects. It is what tells us
   # the relaxed mcp floor above is safe: test_protocol_negotiation covers the
   # SDK internals that floor was raised for.
-  nativeCheckInputs = with python3Packages; [
+  nativeCheckInputs = [
+    git # test_release.py drives a local bare repository
+  ]
+  ++ (with python3Packages; [
     pytest-asyncio
     pytestCheckHook
-  ];
+  ]);
+
+  # The session-pool tests open a session file under $HOME, which in the build
+  # sandbox is /homeless-shelter and not writable.
+  preCheck = ''
+    export HOME="$TMPDIR"
+  '';
 
   # Asserts the guard the postPatch above deliberately disables.
   disabledTestPaths = [ "tests/test_install_guard.py" ];

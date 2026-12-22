@@ -20,36 +20,45 @@ let
   # in 3.x, and the check below runs upstream's suite against this env.
   pythonDeps = ps: [
     ps.fastmcp
+    ps.pillow
+    ps.pydantic
+    ps.pypdfium2
     ps.websockets
   ];
   pythonEnv = python.withPackages pythonDeps;
 in
 stdenvNoCC.mkDerivation (finalAttrs: {
   pname = "mcp-musescore";
-  version = "0-unstable-2026-10-07";
+  version = "0.4.0";
 
   src = fetchFromGitHub {
     owner = "ghchen99";
     repo = "mcp-musescore";
-    rev = "cab6a74bb8c534bc5159c10ba8693d3267624d0e";
-    hash = "sha256-c/LqgWymo6VYy1zYecZQHqOhtPY8CxxGQqkkwP/B0PE=";
+    tag = "v${finalAttrs.version}";
+    hash = "sha256-zh8MNB/UZqNCDAQhpYz3Eik5ELdJoCnSNJaWiBSS8YE=";
   };
 
   nativeBuildInputs = [ makeWrapper ];
 
+  # Upstream's Makefile installs through `uv sync`; this derivation installs
+  # the sources itself in installPhase.
+  dontBuild = true;
+
   # tests/ drives the server against a mock of the QML plugin's websocket, so
   # it needs no MuseScore.
   #
-  # Two assertions read results through fastmcp 4's client, which renamed the
-  # MCP fields to snake_case; on 3.x they still carry the protocol's own names.
-  # The server never touches either, so the tests are pointed at the 3.x
-  # spelling rather than dropped — they still check what they were written to.
+  # Assertions read fields of fastmcp 4's models, which renamed them to
+  # snake_case; on 3.x they still carry the protocol's own camelCase names.
+  # The server never touches them, so the tests are pointed at the 3.x spelling
+  # rather than dropped — they still check what they were written to.
   doCheck = true;
   preCheck = ''
-    substituteInPlace tests/test_integration.py \
-      --replace-fail 'page.mime_type' 'page.mimeType'
     substituteInPlace tests/test_server.py \
       --replace-fail 'tool.input_schema' 'tool.inputSchema'
+    substituteInPlace tests/test_voice_tools.py \
+      --replace-fail 'tool.input_schema' 'tool.inputSchema' \
+      --replace-fail '.read_only_hint' '.readOnlyHint' \
+      --replace-fail '.destructive_hint' '.destructiveHint'
   '';
   nativeCheckInputs = [ (python.withPackages (ps: pythonDeps ps ++ [ ps.pytest ])) ];
   checkPhase = ''
@@ -58,10 +67,11 @@ stdenvNoCC.mkDerivation (finalAttrs: {
     runHook postCheck
   '';
 
-  # Upstream ships no packaging metadata (no pyproject.toml, no setup.py) — just
-  # a top-level server.py importing from ./src. Install the sources verbatim and
-  # wrap the interpreter; Python puts the script's own directory on sys.path, so
-  # the `src` package resolves at runtime.
+  # Upstream's pyproject.toml builds through `uv sync` (see dontBuild), and the
+  # server is a top-level server.py importing from ./src rather than an
+  # installed module. Install the sources verbatim and wrap the interpreter;
+  # Python puts the script's own directory on sys.path, so the `src` package
+  # resolves at runtime.
   installPhase = ''
     runHook preInstall
 
