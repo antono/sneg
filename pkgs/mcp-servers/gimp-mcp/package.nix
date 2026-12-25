@@ -37,7 +37,9 @@ let
   pluginPython = python3.withPackages (ps: [ ps.pygobject3 ]);
 in
 python3Packages.buildPythonApplication rec {
-  pname = "gimp-mcp";
+  # Matches the distribution name on PyPI (`gimp-mcp-plugin`); Python 3.14's
+  # pythonMetadataCheckPhase rejects a pname that differs from it.
+  pname = "gimp-mcp-plugin";
   version = "0.12.0";
 
   src = fetchFromGitHub {
